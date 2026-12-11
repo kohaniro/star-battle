@@ -1,0 +1,178 @@
+// 盤面状態・Undo/Redo・仮説マーカー
+// レイヤー: 0 = 通常（判定対象）, 1 = 仮説A, 2 = 仮説B（メモ。判定には使わない）
+// マスの値: 0 = 空, 1 = ×, 2 = 駒
+
+export const EMPTY = 0, CROSS = 1, STAR = 2;
+const UNDO_LIMIT = 500;
+
+export class Game {
+  constructor(puzzle) {
+    this.n = puzzle.n;
+    this.regions = puzzle.regions;
+    this.seed = puzzle.seed;
+    const N2 = this.n * this.n;
+    this.layers = [new Uint8Array(N2), new Uint8Array(N2), new Uint8Array(N2)];
+    this.snapshots = [null, null, null]; // 仮説モードに入った時点の盤面
+    this.mode = 0;
+    this.undoStack = [];
+    this.redoStack = [];
+    this.action = null;
+    this.elapsed = 0;
+    this.cleared = false;
+  }
+
+  // --- 編集 ---
+  begin() { this.action = []; }
+  end() {
+    const a = this.action;
+    this.action = null;
+    if (a && a.length) {
+      this.undoStack.push(a);
+      if (this.undoStack.length > UNDO_LIMIT) this.undoStack.shift();
+      this.redoStack = [];
+      return true;
+    }
+    return false;
+  }
+  set(layer, i, v) {
+    const arr = this.layers[layer];
+    if (arr[i] === v) return;
+    if (this.action) this.action.push([layer, i, arr[i], v]);
+    arr[i] = v;
+  }
+  // そのレイヤーで編集できるマスか（仮説の印は通常の印がない所だけ）
+  editable(layer, i) {
+    return layer === 0 || this.layers[0][i] === EMPTY;
+  }
+  // タップ: 空 → × → 駒 → 空
+  cycle(i) {
+    const l = this.mode;
+    if (!this.editable(l, i)) return;
+    this.set(l, i, (this.layers[l][i] + 1) % 3);
+  }
+  // なぞり: add=true なら空マスに×、false なら×を消す
+  paint(i, add) {
+    const l = this.mode;
+    if (!this.editable(l, i)) return;
+    const v = this.layers[l][i];
+    if (add && v === EMPTY) this.set(l, i, CROSS);
+    else if (!add && v === CROSS) this.set(l, i, EMPTY);
+  }
+
+  undo() {
+    const a = this.undoStack.pop();
+    if (!a) return false;
+    for (let k = a.length - 1; k >= 0; k--) {
+      const [l, i, f] = a[k];
+      this.layers[l][i] = f;
+    }
+    this.redoStack.push(a);
+    return true;
+  }
+  redo() {
+    const a = this.redoStack.pop();
+    if (!a) return false;
+    for (const [l, i, , t] of a) this.layers[l][i] = t;
+    this.undoStack.push(a);
+    return true;
+  }
+
+  // --- 仮説 ---
+  setMode(m) {
+    if (m === this.mode) return;
+    this.mode = m;
+    if (m !== 0) {
+      this.snapshots[m] = { main: Array.from(this.layers[0]), hypo: Array.from(this.layers[m]) };
+    }
+  }
+  clearHypo(m) {
+    this.begin();
+    this.layers[m].forEach((v, i) => { if (v) this.set(m, i, EMPTY); });
+    return this.end();
+  }
+  // 仮説の印を通常の印に変える
+  commitHypo(m) {
+    this.begin();
+    this.layers[m].forEach((v, i) => {
+      if (!v) return;
+      if (this.layers[0][i] === EMPTY) this.set(0, i, v);
+      this.set(m, i, EMPTY);
+    });
+    return this.end();
+  }
+  // 仮説モードに入った時点まで戻す
+  revertToSnapshot(m) {
+    const s = this.snapshots[m];
+    if (!s) return false;
+    this.begin();
+    s.main.forEach((v, i) => this.set(0, i, v));
+    s.hypo.forEach((v, i) => this.set(m, i, v));
+    return this.end();
+  }
+
+  reset() {
+    this.layers.forEach((a) => a.fill(0));
+    this.snapshots = [null, null, null];
+    this.mode = 0;
+    this.undoStack = [];
+    this.redoStack = [];
+    this.elapsed = 0;
+    this.cleared = false;
+  }
+
+  // --- 判定（通常レイヤーのみ） ---
+  // badStars: ルール違反の駒, badCells: 駒が2つ以上ある行・列・領域のマス
+  violations() {
+    const n = this.n, main = this.layers[0];
+    const rows = new Array(n).fill(0), cols = new Array(n).fill(0), regs = new Array(n).fill(0);
+    const stars = [];
+    for (let i = 0; i < n * n; i++) {
+      if (main[i] !== STAR) continue;
+      const r = (i / n) | 0, c = i % n;
+      rows[r]++; cols[c]++; regs[this.regions[i]]++;
+      stars.push(i);
+    }
+    const badStars = new Set(), badCells = new Set();
+    for (const i of stars) {
+      const r = (i / n) | 0, c = i % n;
+      if (rows[r] > 1 || cols[c] > 1 || regs[this.regions[i]] > 1) badStars.add(i);
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        if (!dr && !dc) continue;
+        const rr = r + dr, cc = c + dc;
+        if (rr >= 0 && rr < n && cc >= 0 && cc < n && main[rr * n + cc] === STAR) badStars.add(i);
+      }
+    }
+    for (let i = 0; i < n * n; i++) {
+      const r = (i / n) | 0, c = i % n;
+      if (rows[r] > 1 || cols[c] > 1 || regs[this.regions[i]] > 1) badCells.add(i);
+    }
+    return { badStars, badCells, starCount: stars.length };
+  }
+  // 解は1通りなので「N個置かれて違反なし」＝正解
+  isSolved() {
+    const v = this.violations();
+    return v.starCount === this.n && v.badStars.size === 0;
+  }
+
+  // --- 保存 ---
+  toJSON() {
+    return {
+      n: this.n, regions: Array.from(this.regions), seed: this.seed,
+      layers: this.layers.map((a) => Array.from(a)),
+      snapshots: this.snapshots, mode: this.mode,
+      undo: this.undoStack, redo: this.redoStack,
+      elapsed: this.elapsed, cleared: this.cleared,
+    };
+  }
+  static fromJSON(o) {
+    const g = new Game({ n: o.n, regions: o.regions, seed: o.seed });
+    g.layers = o.layers.map((a) => Uint8Array.from(a));
+    g.snapshots = o.snapshots || [null, null, null];
+    g.mode = o.mode || 0;
+    g.undoStack = o.undo || [];
+    g.redoStack = o.redo || [];
+    g.elapsed = o.elapsed || 0;
+    g.cleared = !!o.cleared;
+    return g;
+  }
+}
