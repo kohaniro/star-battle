@@ -27,7 +27,12 @@ function getWorker() {
       pending.delete(e.data.id);
       e.data.error ? p.reject(new Error(e.data.error)) : p.resolve(e.data.puzzle);
     };
-    worker.onerror = () => { worker = null; };
+    worker.onerror = () => {
+      // モジュール Worker 非対応などで失敗したら、待っている要求を代替処理へ回す
+      worker = null;
+      for (const p of pending.values()) p.reject(new Error('worker error'));
+      pending.clear();
+    };
   } catch {
     worker = null;
   }
@@ -43,6 +48,9 @@ async function generatePuzzle(n) {
         const id = ++reqId;
         pending.set(id, { resolve, reject });
         w.postMessage({ id, n, seed });
+        setTimeout(() => {
+          if (pending.delete(id)) reject(new Error('timeout'));
+        }, 8000);
       });
     } catch { /* 下の代替処理へ */ }
   }

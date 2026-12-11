@@ -98,6 +98,7 @@ console.log('[1] ソルバーとブルートフォースの比較');
 // 2. 生成盤面の検証と生成時間
 console.log('[2] 生成盤面の検証と生成時間');
 const per = quick ? 5 : 30;
+let leaksRowIndex = 0, total = 0;
 for (let n = 5; n <= 10; n++) {
   const times = [];
   let restarts = 0, repairs = 0;
@@ -108,12 +109,17 @@ for (let n = 5; n <= 10; n++) {
     times.push(performance.now() - t0);
     restarts += p.stats.restarts; repairs += p.stats.repairs;
     validatePuzzle(p);
+    total++;
+    if (p.solution.every((c, r) => p.regions[r * n + c] === r)) leaksRowIndex++;
   }
   const mean = times.reduce((a, b) => a + b, 0) / times.length;
   const max = Math.max(...times);
   console.log(`  ${n}x${n}: 平均 ${mean.toFixed(1)}ms / 最大 ${max.toFixed(1)}ms  (作り直し平均 ${(restarts / per).toFixed(2)}, 付け替え平均 ${(repairs / per).toFixed(1)})`);
   check(max < 3000, `${n}x${n} の最大生成時間が 3 秒未満`);
 }
+
+// 領域番号から正解の行が分からないこと（番号の振り直し）
+check(leaksRowIndex < total / 4, `領域番号が正解の行と一致する盤面が多すぎる (${leaksRowIndex}/${total})`);
 
 // 3. 同じ seed で同じ盤面
 console.log('[3] seed の再現性');

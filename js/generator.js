@@ -137,7 +137,10 @@ export function generate(n, seed) {
       repairs++;
     }
     if (ok) {
-      return { n, seed, regions: Array.from(regions), solution, stats: { restarts, repairs } };
+      // 領域番号＝正解の行、という対応が色から読み取れないよう番号を振り直す
+      const perm = shuffle(rng, [...Array(n).keys()]);
+      const relabeled = Array.from(regions, (g) => perm[g]);
+      return { n, seed, regions: relabeled, solution, stats: { restarts, repairs } };
     }
     restarts++;
   }

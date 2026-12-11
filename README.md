@@ -86,7 +86,7 @@ tests/run.mjs     Node で動くテスト
 
 ## 動作環境
 
-最近の Safari（iOS 15 以降）と Chrome（Android / PC）を想定しています。
+最近の Safari（iOS 15.4 以降）と Chrome（Android / PC）を想定しています。
 
 ## ライセンス・素材
 
