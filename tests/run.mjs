@@ -129,22 +129,29 @@ console.log('[3] seed の再現性');
   check(JSON.stringify(a.regions) === JSON.stringify(b.regions), 'same seed same puzzle');
 }
 
-// 4. ミス判定: 正解の位置以外に行灯を置いたらミス
+// 4. ミス判定: 通常モードでは正解の位置以外に行灯を置けず、ミスとして数える
 console.log('[4] ミス判定');
 {
   const p = generate(6, 7);
   const n = p.n;
   const g = new Game(p);
   const ok = p.solution[0];
-  g.toggleStar(ok);
-  check(g.misses === 0, '正解の位置ではミスにならない');
-  const wrong = [...Array(n * n).keys()].find((i) => p.solution[(i / n) | 0] !== i % n && Math.abs(((i / n) | 0) - 0) > 1);
+  check(g.toggleStar(ok) === true && g.layers[0][ok] === 2 && g.misses === 0, '正解の位置には置け、ミスにならない');
+  const wrong = [...Array(n * n).keys()].find((i) => p.solution[(i / n) | 0] !== i % n && g.layers[0][i] === 0);
+  check(g.toggleStar(wrong) === false && g.layers[0][wrong] === 0 && g.misses === 1, '正解以外の位置には置けず、ミスになる');
   g.toggleStar(wrong);
-  check(g.misses === 1, '正解以外の位置はミス（ルール違反でなくても）');
-  g.toggleStar(wrong); g.toggleStar(wrong);
-  check(g.misses === 2, '外して置き直すと再びミス');
-  g.setMode(1); g.toggleStar(n * n - 1 === ok ? 0 : n * n - 1); g.setMode(0);
-  check(g.misses === 2, '仮説レイヤーは判定に使わない');
+  check(g.misses === 2 && g.layers[0][wrong] === 0, '何度試してもミスになり、置けない');
+  // 仮説ではどこにでも置け、ミスにならない
+  g.setMode(1);
+  check(g.toggleStar(wrong) === true && g.layers[1][wrong] === 2 && g.misses === 2, '仮説では正解以外にも置ける');
+  const ok2 = 3 * n + p.solution[3];
+  g.toggleStar(ok2);
+  // 確定: 正解でない行灯は置かれずミス、正解の行灯は置かれる
+  const r = g.commitHypo(1);
+  check(r.missed.length === 1 && r.missed[0] === wrong && g.misses === 3, '確定時の正解でない行灯はミス');
+  check(g.layers[0][wrong] !== 2 && g.layers[0][ok2] === 2, '確定時は正解の行灯だけ置かれる');
+  check(g.layers[1].every((v) => v === 0), '確定後に仮説の印は消える');
+  g.setMode(0);
   // 保存データに解が無くても求められる
   const g2 = Game.fromJSON({ ...new Game({ n, regions: p.regions, seed: p.seed }).toJSON(), solution: undefined });
   check(JSON.stringify(g2.solution) === JSON.stringify(p.solution), '古い保存データでも解を復元');

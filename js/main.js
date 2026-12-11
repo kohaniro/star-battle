@@ -264,6 +264,26 @@ boardEl.addEventListener('pointermove', (e) => {
   render();
 });
 
+// 正解でない場所に行灯を置こうとしたときのエフェクト
+let pendingMiss = [];
+function showMissEffect(i) {
+  const el = cells[i];
+  if (!el) return;
+  el.querySelector('.miss-fx')?.remove();
+  const fx = document.createElement('span');
+  fx.className = 'miss-fx';
+  fx.innerHTML = '<svg class="fx-lantern"><use href="#lantern-mono"/></svg><svg class="fx-x" viewBox="0 0 100 100"><path d="M28 28 L72 72 M72 28 L28 72"/></svg>';
+  el.appendChild(fx);
+  fx.addEventListener('animationend', (e) => { if (e.target === fx) fx.remove(); });
+  setTimeout(() => fx.remove(), 1200);
+  if (navigator.vibrate) navigator.vibrate([40, 40, 60]);
+}
+function flushMissEffects() {
+  const list = pendingMiss;
+  pendingMiss = [];
+  list.forEach(showMissEffect);
+}
+
 function endPointer(e, cancelled) {
   if (!drag || e.pointerId !== drag.id) return;
   if (drag.moved) {
@@ -273,6 +293,7 @@ function endPointer(e, cancelled) {
   }
   drag = null;
   afterEdit();
+  flushMissEffects();
 }
 
 // タップ: 点（置けない印）を付ける／消す。同じマスをすばやく2回タップすると行灯を置く／外す。
@@ -284,8 +305,11 @@ function handleTap(i) {
   if (lastTap && lastTap.i === i && now - lastTap.t < DOUBLE_TAP_MS) {
     if (lastTap.pushed) game.undo();
     game.begin();
-    game.toggleStar(i);
+    const placed = game.toggleStar(i);
     game.end();
+    // 置けなかったときは、取り消した1回目のタップをやり直しの対象に残さない
+    if (!placed && lastTap.pushed) game.redoStack.pop();
+    if (!placed) pendingMiss.push(i);
     lastTap = null;
     return;
   }
@@ -318,7 +342,12 @@ $('btn-undo').addEventListener('click', () => { if (game && !game.cleared && gam
 $('btn-redo').addEventListener('click', () => { if (game && !game.cleared && game.redo()) afterEdit(); });
 $('btn-revert').addEventListener('click', () => { if (game.revertToSnapshot(game.mode)) afterEdit(); });
 $('btn-hclear').addEventListener('click', () => { if (game.clearHypo(game.mode)) afterEdit(); });
-$('btn-commit').addEventListener('click', () => { if (game.commitHypo(game.mode)) afterEdit(); });
+$('btn-commit').addEventListener('click', () => {
+  const { changed, missed } = game.commitHypo(game.mode);
+  if (!changed && !missed.length) return;
+  afterEdit();
+  missed.forEach(showMissEffect);
+});
 
 // ---------- タイマー ----------
 let runningSince = null;
