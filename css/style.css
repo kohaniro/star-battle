@@ -6,8 +6,6 @@
   --line-thin: rgba(60, 45, 30, .22);
   --line-thick: #2d2318;
   --cross: #5b4f43;
-  --dim: rgba(120, 112, 100, .3);
-  --dim-hypo: rgba(150, 142, 130, .16);
   --bad: #d63a2f;
   --bad-bg: rgba(214, 58, 47, .32);
   --hypo-a: #2f6fe0;
@@ -32,8 +30,6 @@
     --line-thin: rgba(255, 255, 255, .14);
     --line-thick: #05070b;
     --cross: #d9d0c0;
-    --dim: rgba(8, 10, 16, .26);
-    --dim-hypo: rgba(8, 10, 16, .14);
     --bad: #ff6b5e;
     --bad-bg: rgba(255, 107, 94, .38);
     --hypo-a: #6ea0ff;
@@ -132,13 +128,11 @@ button:disabled { opacity: .35; cursor: default; }
   background: repeating-linear-gradient(135deg, var(--bad-bg) 0 4px, transparent 4px 9px);
 }
 .cell svg { position: absolute; inset: 11%; width: 78%; height: 78%; pointer-events: none; }
-.cell .mk-cross { color: var(--cross); inset: 20%; width: 60%; height: 60%; }
-/* × を付けたマスはくすませ、印のないマスを目立たせる */
-.cell.x { box-shadow: inset 0 0 0 .5px var(--line-thin), inset 0 0 0 200px var(--dim); }
-.cell.hx { box-shadow: inset 0 0 0 .5px var(--line-thin), inset 0 0 0 200px var(--dim-hypo); }
+/* × はマスいっぱいに大きく描き、印のないマスと見分けやすくする */
+.cell .mk-cross { color: var(--cross); inset: 4%; width: 92%; height: 92%; }
 .cell.hyp-a svg { color: var(--hypo-a); }
 .cell.hyp-b svg { color: var(--hypo-b); }
-.cell.hyp-a .mk-cross, .cell.hyp-b .mk-cross { inset: 20%; width: 60%; height: 60%; }
+.cell.hyp-a .mk-cross, .cell.hyp-b .mk-cross { inset: 4%; width: 92%; height: 92%; }
 .cell.bad-star svg.mk-star {
   animation: shake .3s;
 }
