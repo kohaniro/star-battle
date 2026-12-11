@@ -149,6 +149,19 @@ button:disabled { opacity: .35; cursor: default; }
   border: 3px solid var(--bad); border-radius: 50%;
   pointer-events: none;
 }
+/* 正解でない場所に行灯を置こうとしたとき: 行灯が赤い✕とともに揺れて消える */
+.cell .miss-fx {
+  position: absolute; inset: 0; pointer-events: none;
+  background: var(--bad-bg);
+  animation: miss-bg .8s ease-out forwards;
+}
+.cell .miss-fx svg { position: absolute; inset: 11%; width: 78%; height: 78%; }
+.cell .miss-fx .fx-lantern { color: var(--bad); opacity: .55; animation: miss-shake .45s ease-in-out; }
+.cell .miss-fx .fx-x path { fill: none; stroke: var(--bad); stroke-width: 11; stroke-linecap: round; }
+.cell .miss-fx .fx-x { animation: miss-x .8s ease-out forwards; }
+@keyframes miss-bg { 0% { opacity: 1; } 60% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes miss-shake { 0%,100% { transform: none; } 20% { transform: translateX(-12%) rotate(-8deg); } 40% { transform: translateX(10%) rotate(6deg); } 60% { transform: translateX(-7%) rotate(-4deg); } 80% { transform: translateX(4%); } }
+@keyframes miss-x { 0% { transform: scale(.4); opacity: 0; } 25% { transform: scale(1.1); opacity: 1; } 40% { transform: scale(1); } 100% { opacity: 1; } }
 @keyframes shake { 0%,100% { transform: none; } 30% { transform: translateX(-6%); } 70% { transform: translateX(6%); } }
 .board.solved .cell { animation: settle .6s ease-out both; animation-delay: calc(var(--d) * 45ms); }
 @keyframes settle { 40% { filter: brightness(1.18); } }

@@ -76,18 +76,23 @@ export class Game {
     if (!this.solution) return true;
     return this.solution[(i / this.n) | 0] === i % this.n;
   }
-  // ダブルタップ: 行灯を置く／外す。正解の位置以外に置いたらミスとして数える
+  // ダブルタップ: 行灯を置く／外す。
+  // 通常レイヤーでは正解の位置以外には置けず、ミスとして数えて false を返す（仮説レイヤーはどこでも置ける）
   toggleStar(i) {
     const l = this.mode;
-    if (!this.editable(l, i)) return;
-    if (this.layers[l][i] === STAR) { this.removeStar(i); return; }
+    if (!this.editable(l, i)) return true;
+    if (this.layers[l][i] === STAR) { this.removeStar(i); return true; }
+    if (l === 0 && !this.isSolutionCell(i)) { this.misses++; return false; }
+    this.placeStar(l, i);
+    return true;
+  }
+  placeStar(l, i) {
     this.set(l, i, STAR);
     if (this.autoCross) {
       for (const j of this.peers(i)) {
         if (this.layers[l][j] === EMPTY && this.editable(l, j)) this.set(l, j, AUTO);
       }
     }
-    if (l === 0 && !this.isSolutionCell(i)) this.misses++;
   }
   removeStar(i) {
     const l = this.mode;
@@ -141,15 +146,24 @@ export class Game {
     this.layers[m].forEach((v, i) => { if (v) this.set(m, i, EMPTY); });
     return this.end();
   }
-  // 仮説の印を通常の印に変える
+  // 仮説の印を通常の印に変える。正解でない行灯は通常の盤面に置かず、ミスとして数える
+  // 戻り値: { changed, missed }  missed は置けなかったマスの番号
   commitHypo(m) {
     this.begin();
-    this.layers[m].forEach((v, i) => {
+    const missed = [];
+    const arr = this.layers[m];
+    arr.forEach((v, i) => {
+      if (v === STAR && this.layers[0][i] === EMPTY && !this.isSolutionCell(i)) missed.push(i);
+    });
+    this.misses += missed.length;
+    arr.forEach((v, i) => {
       if (!v) return;
-      if (this.layers[0][i] === EMPTY) this.set(0, i, v);
+      if (this.layers[0][i] === EMPTY && !missed.includes(i)) this.set(0, i, v);
       this.set(m, i, EMPTY);
     });
-    return this.end();
+    // 置かなかった行灯に由来する自動の点は消す
+    this.cleanupAuto(0);
+    return { changed: this.end(), missed };
   }
   // 仮説モードに入った時点まで戻す
   revertToSnapshot(m) {
