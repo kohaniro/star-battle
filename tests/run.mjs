@@ -2,6 +2,7 @@
 import { countSolutions } from '../js/solver.js';
 import { generate } from '../js/generator.js';
 import { makeRng } from '../js/rng.js';
+import { Game } from '../js/board.js';
 
 const quick = process.argv.includes('--quick');
 let failures = 0;
@@ -126,6 +127,28 @@ console.log('[3] seed の再現性');
 {
   const a = generate(8, 42), b = generate(8, 42);
   check(JSON.stringify(a.regions) === JSON.stringify(b.regions), 'same seed same puzzle');
+}
+
+// 4. ミス判定: 正解の位置以外に行灯を置いたらミス
+console.log('[4] ミス判定');
+{
+  const p = generate(6, 7);
+  const n = p.n;
+  const g = new Game(p);
+  const ok = p.solution[0];
+  g.toggleStar(ok);
+  check(g.misses === 0, '正解の位置ではミスにならない');
+  const wrong = [...Array(n * n).keys()].find((i) => p.solution[(i / n) | 0] !== i % n && Math.abs(((i / n) | 0) - 0) > 1);
+  g.toggleStar(wrong);
+  check(g.misses === 1, '正解以外の位置はミス（ルール違反でなくても）');
+  g.toggleStar(wrong); g.toggleStar(wrong);
+  check(g.misses === 2, '外して置き直すと再びミス');
+  g.setMode(1); g.toggleStar(n * n - 1 === ok ? 0 : n * n - 1); g.setMode(0);
+  check(g.misses === 2, '仮説レイヤーは判定に使わない');
+  // 保存データに解が無くても求められる
+  const g2 = Game.fromJSON({ ...new Game({ n, regions: p.regions, seed: p.seed }).toJSON(), solution: undefined });
+  check(JSON.stringify(g2.solution) === JSON.stringify(p.solution), '古い保存データでも解を復元');
+  check(JSON.stringify(Game.fromJSON(JSON.parse(JSON.stringify(g.toJSON()))).solution) === JSON.stringify(p.solution), '解を保存・復元');
 }
 
 if (failures) { console.error(`\n失敗: ${failures}`); process.exit(1); }

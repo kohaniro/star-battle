@@ -4,6 +4,8 @@
 
 export const EMPTY = 0, CROSS = 1, STAR = 2, AUTO = 3;
 export const isCross = (v) => v === CROSS || v === AUTO;
+import { countSolutions } from './solver.js';
+
 const UNDO_LIMIT = 500;
 
 export class Game {
@@ -11,6 +13,9 @@ export class Game {
     this.n = puzzle.n;
     this.regions = puzzle.regions;
     this.seed = puzzle.seed;
+    // 正解（行→列）。古い保存データなどで無い場合はソルバーで求める（解は1通り）
+    this.solution = puzzle.solution ? Array.from(puzzle.solution)
+      : countSolutions(this.n, this.regions, 1).solutions[0] || null;
     const N2 = this.n * this.n;
     this.layers = [new Uint8Array(N2), new Uint8Array(N2), new Uint8Array(N2)];
     this.snapshots = [null, null, null]; // 仮説モードに入った時点の盤面
@@ -66,7 +71,12 @@ export class Game {
     if (v === STAR) this.removeStar(i);
     else this.set(l, i, isCross(v) ? EMPTY : CROSS);
   }
-  // ダブルタップ: 行灯を置く／外す。ルール違反になる置き方ならミスとして数える
+  // 正解の行灯の位置か
+  isSolutionCell(i) {
+    if (!this.solution) return true;
+    return this.solution[(i / this.n) | 0] === i % this.n;
+  }
+  // ダブルタップ: 行灯を置く／外す。正解の位置以外に置いたらミスとして数える
   toggleStar(i) {
     const l = this.mode;
     if (!this.editable(l, i)) return;
@@ -77,7 +87,7 @@ export class Game {
         if (this.layers[l][j] === EMPTY && this.editable(l, j)) this.set(l, j, AUTO);
       }
     }
-    if (l === 0 && this.violations().badStars.has(i)) this.misses++;
+    if (l === 0 && !this.isSolutionCell(i)) this.misses++;
   }
   removeStar(i) {
     const l = this.mode;
@@ -199,7 +209,7 @@ export class Game {
   // --- 保存 ---
   toJSON() {
     return {
-      n: this.n, regions: Array.from(this.regions), seed: this.seed,
+      n: this.n, regions: Array.from(this.regions), seed: this.seed, solution: this.solution,
       layers: this.layers.map((a) => Array.from(a)),
       snapshots: this.snapshots, mode: this.mode,
       undo: this.undoStack, redo: this.redoStack,
@@ -207,7 +217,7 @@ export class Game {
     };
   }
   static fromJSON(o) {
-    const g = new Game({ n: o.n, regions: o.regions, seed: o.seed });
+    const g = new Game({ n: o.n, regions: o.regions, seed: o.seed, solution: o.solution });
     g.layers = o.layers.map((a) => Uint8Array.from(a));
     g.snapshots = o.snapshots || [null, null, null];
     g.mode = o.mode || 0;
