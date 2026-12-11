@@ -139,6 +139,8 @@ function render() {
     el.dataset.state = state;
     el.innerHTML = kind ? markSvg(`${kind}:${hyp ? 'mono' : ''}`) : '';
     el.classList.toggle('auto', auto);
+    el.classList.toggle('x', kind === 'cross' && !hyp);
+    el.classList.toggle('hx', kind === 'cross' && !!hyp);
     el.classList.toggle('hyp-a', hyp === 'a');
     el.classList.toggle('hyp-b', hyp === 'b');
     el.classList.toggle('bad-star', v.badStars.has(i));
