@@ -1,8 +1,9 @@
 // 盤面状態・Undo/Redo・仮説マーカー
 // レイヤー: 0 = 通常（判定対象）, 1 = 仮説A, 2 = 仮説B（メモ。判定には使わない）
-// マスの値: 0 = 空, 1 = ×, 2 = 駒
+// マスの値: 0 = 空, 1 = ×, 2 = 駒, 3 = 自動で付いた ×（行灯を外すと消える）
 
-export const EMPTY = 0, CROSS = 1, STAR = 2;
+export const EMPTY = 0, CROSS = 1, STAR = 2, AUTO = 3;
+export const isCross = (v) => v === CROSS || v === AUTO;
 const UNDO_LIMIT = 500;
 
 export class Game {
@@ -18,7 +19,9 @@ export class Game {
     this.redoStack = [];
     this.action = null;
     this.elapsed = 0;
+    this.misses = 0;
     this.cleared = false;
+    this.autoCross = true;
   }
 
   // --- 編集 ---
@@ -44,11 +47,49 @@ export class Game {
   editable(layer, i) {
     return layer === 0 || this.layers[0][i] === EMPTY;
   }
-  // タップ: 空 → × → 駒 → 空
-  cycle(i) {
+  // 行灯が影響するマス（同じ行・列・区画と周囲8マス）
+  peers(i) {
+    const n = this.n, r = (i / n) | 0, c = i % n, g = this.regions[i];
+    const out = [];
+    for (let j = 0; j < n * n; j++) {
+      if (j === i) continue;
+      const rr = (j / n) | 0, cc = j % n;
+      if (rr === r || cc === c || this.regions[j] === g || (Math.abs(rr - r) <= 1 && Math.abs(cc - c) <= 1)) out.push(j);
+    }
+    return out;
+  }
+  // タップ: × を付ける／消す（行灯なら外す）
+  toggleCross(i) {
     const l = this.mode;
     if (!this.editable(l, i)) return;
-    this.set(l, i, (this.layers[l][i] + 1) % 3);
+    const v = this.layers[l][i];
+    if (v === STAR) this.removeStar(i);
+    else this.set(l, i, isCross(v) ? EMPTY : CROSS);
+  }
+  // ダブルタップ: 行灯を置く／外す。ルール違反になる置き方ならミスとして数える
+  toggleStar(i) {
+    const l = this.mode;
+    if (!this.editable(l, i)) return;
+    if (this.layers[l][i] === STAR) { this.removeStar(i); return; }
+    this.set(l, i, STAR);
+    if (this.autoCross) {
+      for (const j of this.peers(i)) {
+        if (this.layers[l][j] === EMPTY && this.editable(l, j)) this.set(l, j, AUTO);
+      }
+    }
+    if (l === 0 && this.violations().badStars.has(i)) this.misses++;
+  }
+  removeStar(i) {
+    const l = this.mode;
+    this.set(l, i, EMPTY);
+    this.cleanupAuto(l);
+  }
+  // どの行灯にも由来しなくなった自動の × を消す
+  cleanupAuto(l) {
+    const arr = this.layers[l];
+    const covered = new Uint8Array(arr.length);
+    arr.forEach((v, i) => { if (v === STAR) for (const j of this.peers(i)) covered[j] = 1; });
+    arr.forEach((v, i) => { if (v === AUTO && !covered[i]) this.set(l, i, EMPTY); });
   }
   // なぞり: add=true なら空マスに×、false なら×を消す
   paint(i, add) {
@@ -56,7 +97,7 @@ export class Game {
     if (!this.editable(l, i)) return;
     const v = this.layers[l][i];
     if (add && v === EMPTY) this.set(l, i, CROSS);
-    else if (!add && v === CROSS) this.set(l, i, EMPTY);
+    else if (!add && isCross(v)) this.set(l, i, EMPTY);
   }
 
   undo() {
@@ -117,6 +158,7 @@ export class Game {
     this.undoStack = [];
     this.redoStack = [];
     this.elapsed = 0;
+    this.misses = 0;
     this.cleared = false;
   }
 
@@ -161,7 +203,7 @@ export class Game {
       layers: this.layers.map((a) => Array.from(a)),
       snapshots: this.snapshots, mode: this.mode,
       undo: this.undoStack, redo: this.redoStack,
-      elapsed: this.elapsed, cleared: this.cleared,
+      elapsed: this.elapsed, misses: this.misses, cleared: this.cleared,
     };
   }
   static fromJSON(o) {
@@ -172,6 +214,7 @@ export class Game {
     g.undoStack = o.undo || [];
     g.redoStack = o.redo || [];
     g.elapsed = o.elapsed || 0;
+    g.misses = o.misses || 0;
     g.cleared = !!o.cleared;
     return g;
   }

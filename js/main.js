@@ -1,5 +1,5 @@
 // UI・入力・タイマー
-import { Game, EMPTY, CROSS, STAR } from './board.js';
+import { Game, STAR, AUTO, isCross } from './board.js';
 import { load, save } from './storage.js';
 import { randomSeed } from './rng.js';
 
@@ -9,7 +9,7 @@ const timerEl = $('timer');
 
 let game = null;
 let cells = [];
-let settings = load('settings', { size: 8 });
+let settings = { size: 8, autoCross: true, ...load('settings', {}) };
 let best = load('best', {});
 
 // ---------- 生成（Web Worker） ----------
@@ -72,6 +72,7 @@ async function newPuzzle() {
     await new Promise((r) => requestAnimationFrame(() => r()));
     const puzzle = await generatePuzzle(n);
     game = new Game(puzzle);
+    game.autoCross = settings.autoCross;
     buildBoard();
     render();
     persist();
@@ -122,21 +123,22 @@ function render() {
   const v = game.violations();
   const [main, ha, hb] = game.layers;
   for (let i = 0; i < n * n; i++) {
-    let kind = '', hyp = '';
+    let kind = '', hyp = '', auto = false;
     if (main[i] === STAR) kind = 'star';
-    else if (main[i] === CROSS) kind = 'cross';
+    else if (isCross(main[i])) { kind = 'cross'; auto = main[i] === AUTO; }
     else {
       // 仮説の印（選択中の仮説を優先）
       const order = game.mode === 2 ? [[hb, 'b'], [ha, 'a']] : [[ha, 'a'], [hb, 'b']];
       for (const [arr, name] of order) {
-        if (arr[i]) { kind = arr[i] === STAR ? 'star' : 'cross'; hyp = name; break; }
+        if (arr[i]) { kind = arr[i] === STAR ? 'star' : 'cross'; auto = arr[i] === AUTO; hyp = name; break; }
       }
     }
-    const state = `${kind}|${hyp}|${v.badStars.has(i) ? 1 : 0}|${v.badCells.has(i) ? 1 : 0}`;
+    const state = `${kind}|${hyp}|${auto ? 1 : 0}|${v.badStars.has(i) ? 1 : 0}|${v.badCells.has(i) ? 1 : 0}`;
     const el = cells[i];
     if (el.dataset.state === state) continue;
     el.dataset.state = state;
     el.innerHTML = kind ? markSvg(`${kind}:${hyp ? 'mono' : ''}`) : '';
+    el.classList.toggle('auto', auto);
     el.classList.toggle('hyp-a', hyp === 'a');
     el.classList.toggle('hyp-b', hyp === 'b');
     el.classList.toggle('bad-star', v.badStars.has(i));
@@ -145,7 +147,35 @@ function render() {
     el.setAttribute('aria-label', `${(i / n | 0) + 1}行${i % n + 1}列 ${hyp ? '仮説' + hyp.toUpperCase() + ' ' : ''}${label}`);
   }
   boardEl.classList.toggle('solved', game.cleared);
+  renderMeter(v.starCount);
+  renderMisses();
   renderToolbar();
+}
+
+function renderMeter(count) {
+  const n = game.n, wrap = $('meter-lights');
+  if (wrap.children.length !== n) {
+    wrap.innerHTML = '<svg><use href="#lantern"/></svg>'.repeat(n);
+  }
+  [...wrap.children].forEach((el, k) => el.setAttribute('class', k < count ? 'on' : 'off'));
+  const over = count > n;
+  wrap.classList.toggle('over', over);
+  const t = $('meter-text');
+  t.classList.toggle('over', over);
+  t.textContent = game.cleared ? '完成' : over ? `${count - n} 個多い` : `あと ${n - count} 個`;
+}
+
+let shownMisses = 0;
+function renderMisses() {
+  const el = $('misses');
+  el.textContent = game.misses;
+  el.classList.toggle('has-miss', game.misses > 0);
+  if (game.misses > shownMisses) {
+    el.classList.remove('bump');
+    void el.offsetWidth;
+    el.classList.add('bump');
+  }
+  shownMisses = game.misses;
 }
 
 function renderToolbar() {
@@ -154,6 +184,8 @@ function renderToolbar() {
     b.setAttribute('aria-checked', String(Number(b.dataset.mode) === m));
   });
   const locked = !game || game.cleared;
+  document.querySelector('.toolbar').classList.toggle('cleared', !!(game && game.cleared));
+  $('clear-panel').hidden = !(game && game.cleared);
   $('btn-undo').disabled = locked || !game.undoStack.length;
   $('btn-redo').disabled = locked || !game.redoStack.length;
   const row = $('hypo-row');
@@ -196,7 +228,7 @@ boardEl.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   boardEl.setPointerCapture(e.pointerId);
   const v = game.layers[game.mode][i];
-  drag = { start: i, last: i, add: v !== CROSS, moved: false, id: e.pointerId };
+  drag = { start: i, last: i, add: !isCross(v), moved: false, id: e.pointerId };
 });
 
 boardEl.addEventListener('pointermove', (e) => {
@@ -205,6 +237,7 @@ boardEl.addEventListener('pointermove', (e) => {
   if (i < 0 || i === drag.last) return;
   if (!drag.moved) {
     drag.moved = true;
+    lastTap = null;
     game.begin();
     game.paint(drag.start, drag.add);
   }
@@ -218,18 +251,36 @@ function endPointer(e, cancelled) {
   if (drag.moved) {
     game.end();
   } else if (!cancelled) {
-    game.begin();
-    game.cycle(drag.start);
-    game.end();
+    handleTap(drag.start);
   }
   drag = null;
   afterEdit();
+}
+
+// タップ: × を付ける／消す。同じマスをすばやく2回タップすると行灯を置く／外す。
+// 1回目のタップはすぐ反映し、2回目が来たら1回目を取り消してから行灯の操作をする。
+const DOUBLE_TAP_MS = 350;
+let lastTap = null; // { i, t, pushed }
+function handleTap(i) {
+  const now = performance.now();
+  if (lastTap && lastTap.i === i && now - lastTap.t < DOUBLE_TAP_MS) {
+    if (lastTap.pushed) game.undo();
+    game.begin();
+    game.toggleStar(i);
+    game.end();
+    lastTap = null;
+    return;
+  }
+  game.begin();
+  game.toggleCross(i);
+  lastTap = { i, t: now, pushed: game.end() };
 }
 boardEl.addEventListener('pointerup', (e) => endPointer(e, false));
 boardEl.addEventListener('pointercancel', (e) => endPointer(e, true));
 boardEl.addEventListener('contextmenu', (e) => e.preventDefault());
 
 function afterEdit() {
+  if (game.cleared) return;
   render();
   if (!game.cleared && game.isSolved()) onClear();
   persist();
@@ -243,6 +294,8 @@ document.querySelectorAll('.mode-btn').forEach((b) => {
     persist();
   });
 });
+// ボタン操作のあとは直前のタップをダブルタップと見なさない
+document.querySelectorAll('.toolbar button').forEach((b) => b.addEventListener('click', () => { lastTap = null; }, true));
 $('btn-undo').addEventListener('click', () => { if (game && !game.cleared && game.undo()) afterEdit(); });
 $('btn-redo').addEventListener('click', () => { if (game && !game.cleared && game.redo()) afterEdit(); });
 $('btn-revert').addEventListener('click', () => { if (game.revertToSnapshot(game.mode)) afterEdit(); });
@@ -284,6 +337,7 @@ window.addEventListener('pagehide', () => { pauseTimer(); persist(); });
 function persist() {
   if (!game) return;
   const snap = game.toJSON();
+  snap.result = game.result || null;
   snap.elapsed = currentElapsed();
   save('current', snap);
 }
@@ -298,25 +352,22 @@ function onClear() {
   const prev = best[key];
   const record = prev == null || t < prev;
   if (record) { best[key] = Math.round(t); save('best', best); }
+  game.result = { time: t, record, prev: prev ?? null };
   render();
+  renderClearPanel();
   persist();
-
-  const lights = $('clear-lights');
-  lights.innerHTML = '';
-  for (let k = 0; k < game.n; k++) {
-    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    s.style.setProperty('--i', k);
-    s.innerHTML = '<use href="#lantern"/>';
-    lights.appendChild(s);
-  }
-  $('clear-time').textContent = fmt(t);
-  const bestEl = $('clear-best');
-  bestEl.classList.toggle('record', record);
-  bestEl.textContent = record
-    ? (prev == null ? `${game.n}×${game.n} の初クリア！` : `${game.n}×${game.n} の新記録！（前回 ${fmt(prev)}）`)
-    : `${game.n}×${game.n} のベスト ${fmt(prev)}`;
-  setTimeout(() => $('clear').showModal(), 700);
 }
+
+function renderClearPanel() {
+  const res = game.result || { time: game.elapsed, record: false, prev: best[String(game.n)] ?? null };
+  $('clear-time').textContent = fmt(res.time);
+  $('clear-misses').textContent = game.misses;
+  const el = $('clear-best');
+  el.classList.toggle('record', !!res.record);
+  el.textContent = res.record ? (res.prev == null ? '· 初クリア！' : '· 新記録！') : (res.prev != null ? `· ベスト ${fmt(res.prev)}` : '');
+}
+
+$('btn-next').addEventListener('click', () => newPuzzle());
 
 // ---------- メニュー ----------
 function renderBest() {
@@ -332,6 +383,7 @@ function renderBest() {
 
 $('btn-menu').addEventListener('click', () => {
   $('size-select').value = String(settings.size);
+  $('auto-cross').checked = settings.autoCross;
   renderBest();
   $('menu').showModal();
 });
@@ -340,19 +392,25 @@ $('size-select').addEventListener('change', (e) => {
   save('settings', settings);
 });
 $('btn-new').addEventListener('click', () => { $('menu').close(); newPuzzle(); });
-$('btn-clear-new').addEventListener('click', () => { $('clear').close(); newPuzzle(); });
+$('auto-cross').addEventListener('change', (e) => {
+  settings.autoCross = e.target.checked;
+  save('settings', settings);
+  if (game) game.autoCross = settings.autoCross;
+});
 $('btn-reset').addEventListener('click', () => {
   if (!game) return;
   if (!confirm('この盤面を最初からやり直しますか？')) return;
   $('menu').close();
   pauseTimer();
   game.reset();
+  game.result = null;
   cells.forEach((el) => (el.dataset.state = ''));
   render();
   resumeTimer();
   persist();
 });
 $('btn-help').addEventListener('click', () => { $('menu').close(); $('help').showModal(); });
+$('btn-help-top').addEventListener('click', () => $('help').showModal());
 document.querySelectorAll('dialog').forEach((d) => {
   d.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => d.close()));
   // 背景タップで閉じる
@@ -369,15 +427,14 @@ function start() {
   if (saved && saved.regions && saved.layers) {
     try {
       game = Game.fromJSON(saved);
+      game.autoCross = settings.autoCross;
+      game.result = saved.result || null;
       buildBoard();
       render();
+      if (game.cleared) renderClearPanel();
       resumeTimer();
       return;
     } catch { game = null; }
-  }
-  if (!load('seenHelp', false)) {
-    save('seenHelp', true);
-    $('help').showModal();
   }
   newPuzzle();
 }
