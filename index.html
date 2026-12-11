@@ -3,9 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f4efe4" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#12161f" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f4efe4">
   <meta name="color-scheme" content="light dark">
+  <script>
+    // 画面のちらつきを防ぐため、描画前にテーマを決める（設定 > 端末の設定）
+    (function () {
+      var t = 'auto';
+      try { t = (JSON.parse(localStorage.getItem('hitotsubi:v1:settings')) || {}).theme || 'auto'; } catch (e) {}
+      if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
   <title>ひとつ灯</title>
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./css/style.css">
@@ -55,17 +63,25 @@
       <path d="M9.3 9.4 a2.8 2.8 0 1 1 3.9 2.6 c-.8.4-1.2 1-1.2 1.9 v.4" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
       <circle cx="12" cy="17.3" r="1.25" fill="currentColor"/>
     </symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24">
+      <path d="M20 14.5 A8.5 8.5 0 1 1 9.5 4 a6.8 6.8 0 0 0 10.5 10.5 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/>
+      <path d="M12 2.5v2.3M12 19.2v2.3M2.5 12h2.3M19.2 12h2.3M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
     <symbol id="i-menu" viewBox="0 0 24 24">
       <path d="M4 7 H20 M4 12 H20 M4 17 H20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
     </symbol>
   </svg>
 
   <header class="topbar">
-    <h1 class="title"><svg class="title-icon"><use href="#lantern"/></svg>ひとつ灯</h1>
+    <h1 class="title"><svg class="title-icon"><use href="#lantern"/></svg><span class="title-text">ひとつ灯</span></h1>
     <div class="status">
       <span id="timer" class="timer" aria-label="経過時間">0:00</span>
       <span class="sub"><span id="size-label">8×8</span> · ミス <b id="misses">0</b></span>
     </div>
+    <button id="btn-theme" class="icon-btn" aria-label="ダークモード切り替え"><svg><use id="theme-icon" href="#i-moon"/></svg></button>
     <button id="btn-help-top" class="icon-btn" aria-label="遊び方"><svg><use href="#i-help"/></svg></button>
     <button id="btn-menu" class="icon-btn" aria-label="メニュー"><svg><use href="#i-menu"/></svg></button>
   </header>
@@ -119,6 +135,13 @@
       </select>
     </label>
     <p class="note">サイズの変更は次の「新しい盤面」から反映されます。</p>
+    <label class="field">画面の色
+      <select id="theme-select">
+        <option value="auto">端末の設定に合わせる</option>
+        <option value="light">ライト</option>
+        <option value="dark">ダーク</option>
+      </select>
+    </label>
     <label class="field check"><span>自動で点を付ける<small>行灯を置くと、同じ行・列・区画と周囲8マスに点を付けます</small></span>
       <input type="checkbox" id="auto-cross">
     </label>
