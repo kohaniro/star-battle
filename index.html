@@ -142,6 +142,12 @@
         <option value="dark">ダーク</option>
       </select>
     </label>
+    <label class="field">点の大きさ
+      <select id="mark-size">
+        <option value="normal">標準</option>
+        <option value="large">大きい</option>
+      </select>
+    </label>
     <label class="field check"><span>自動で点を付ける<small>行灯を置くと、同じ行・列・区画と周囲8マスに点を付けます</small></span>
       <input type="checkbox" id="auto-cross">
     </label>
@@ -167,7 +173,9 @@
       <li>ダブルタップ：行灯を置く／外す</li>
       <li>なぞる：まとめて点を付けます。点のあるマスからなぞると点を消します。</li>
       <li>行灯を置くと、同じ行・列・区画と周囲8マスに自動で点が付きます（メニューで切り替え可）。行灯を外すと、自動で付いた点も消えます。</li>
-      <li>ルールに反する場所に行灯を置くと赤く表示され、<b>ミス</b>として数えられます。</li>
+      <li>メニューの「点の大きさ」で点を大きくできます。</li>
+      <li>ルールに反する場所に行灯を置くと赤く表示されます。</li>
+      <li>正解の場所以外に行灯を置くと<b>ミス</b>として数えられます。</li>
     </ul>
     <h3>仮説（場合分け用のメモ）</h3>
     <ul class="help-list">
