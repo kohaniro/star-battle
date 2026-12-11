@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1e2a44">
+  <meta name="color-scheme" content="light dark">
+  <title>ひとつ灯</title>
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <!-- 自作の SVG 部品 -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <radialGradient id="g-glow" cx="50%" cy="55%" r="50%">
+        <stop offset="0" stop-color="#ffd98a" stop-opacity=".85"/>
+        <stop offset="1" stop-color="#ffb347" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="g-paper" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fff2c9"/>
+        <stop offset=".55" stop-color="#ffd27a"/>
+        <stop offset="1" stop-color="#f4a340"/>
+      </linearGradient>
+    </defs>
+    <!-- 行灯（駒） -->
+    <symbol id="lantern" viewBox="0 0 100 100">
+      <circle cx="50" cy="54" r="48" fill="url(#g-glow)"/>
+      <path d="M30 18 H70 L64 10 H36 Z" fill="#3b2a1e"/>
+      <rect x="47" y="4" width="6" height="7" rx="2" fill="#3b2a1e"/>
+      <rect x="30" y="20" width="40" height="58" rx="5" fill="url(#g-paper)" stroke="#3b2a1e" stroke-width="5"/>
+      <path d="M50 22 V76 M32 49 H68" stroke="#3b2a1e" stroke-width="3" opacity=".7"/>
+      <path d="M33 78 L30 92 M67 78 L70 92" stroke="#3b2a1e" stroke-width="5" stroke-linecap="round"/>
+    </symbol>
+    <!-- 仮説用の行灯（単色） -->
+    <symbol id="lantern-mono" viewBox="0 0 100 100">
+      <path d="M30 18 H70 L64 10 H36 Z" fill="currentColor"/>
+      <rect x="32" y="22" width="36" height="54" rx="5" fill="none" stroke="currentColor" stroke-width="7"/>
+      <path d="M50 24 V74 M34 49 H66" stroke="currentColor" stroke-width="4"/>
+      <path d="M35 78 L32 92 M65 78 L68 92" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+    </symbol>
+    <!-- × -->
+    <symbol id="cross" viewBox="0 0 100 100">
+      <path d="M32 32 L68 68 M68 32 L32 68" stroke="currentColor" stroke-width="9" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24">
+      <path d="M9 7 L4 12 L9 17 M4 12 H14 a6 6 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -3)"/>
+    </symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24">
+      <path d="M15 7 L20 12 L15 17 M20 12 H10 a6 6 0 0 0 0 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -3)"/>
+    </symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24">
+      <path d="M4 7 H20 M4 12 H20 M4 17 H20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+    </symbol>
+  </svg>
+
+  <header class="topbar">
+    <h1 class="title"><svg class="title-icon"><use href="#lantern"/></svg>ひとつ灯</h1>
+    <div class="status">
+      <span id="size-label" class="size-label">8×8</span>
+      <span id="timer" class="timer" aria-label="経過時間">0:00</span>
+    </div>
+    <button id="btn-menu" class="icon-btn" aria-label="メニュー"><svg><use href="#i-menu"/></svg></button>
+  </header>
+
+  <main class="stage">
+    <div id="board-wrap" class="board-wrap">
+      <div id="board" class="board" role="grid" aria-label="盤面"></div>
+      <div id="generating" class="generating" hidden>
+        <svg class="gen-icon"><use href="#lantern"/></svg>
+        <span>生成中…</span>
+      </div>
+    </div>
+  </main>
+
+  <footer class="toolbar">
+    <div class="tool-row">
+      <div class="modes" role="radiogroup" aria-label="入力モード">
+        <button class="mode-btn" data-mode="0" role="radio">通常</button>
+        <button class="mode-btn mode-a" data-mode="1" role="radio">仮説A</button>
+        <button class="mode-btn mode-b" data-mode="2" role="radio">仮説B</button>
+      </div>
+      <button id="btn-undo" class="icon-btn" aria-label="元に戻す"><svg><use href="#i-undo"/></svg></button>
+      <button id="btn-redo" class="icon-btn" aria-label="やり直す"><svg><use href="#i-redo"/></svg></button>
+    </div>
+    <div class="tool-row hypo-row" id="hypo-row">
+      <button id="btn-revert" class="small-btn">ここまで戻す</button>
+      <button id="btn-hclear" class="small-btn">印をすべて消す</button>
+      <button id="btn-commit" class="small-btn">確定</button>
+    </div>
+  </footer>
+
+  <!-- メニュー -->
+  <dialog id="menu" class="sheet">
+    <h2>メニュー</h2>
+    <label class="field">盤面サイズ
+      <select id="size-select">
+        <option value="5">5×5</option><option value="6">6×6</option><option value="7">7×7</option>
+        <option value="8">8×8</option><option value="9">9×9</option><option value="10">10×10</option>
+      </select>
+    </label>
+    <p class="note">サイズの変更は次の「新しい盤面」から反映されます。</p>
+    <button id="btn-new" class="wide-btn primary">新しい盤面</button>
+    <button id="btn-reset" class="wide-btn">この盤面をやり直す</button>
+    <button id="btn-help" class="wide-btn">遊び方</button>
+    <h3>ベストタイム</h3>
+    <table id="best-table" class="best-table"></table>
+    <button class="wide-btn close-btn" data-close>閉じる</button>
+  </dialog>
+
+  <!-- 遊び方 -->
+  <dialog id="help" class="sheet">
+    <h2>遊び方</h2>
+    <ul class="help-list">
+      <li>盤面は色の区画に分かれています。<b>各行・各列・各区画にちょうど1つずつ</b>行灯を置きます。</li>
+      <li>行灯同士は<b>隣り合えません</b>（斜めも含む）。</li>
+      <li>答えは必ず1通りです。</li>
+    </ul>
+    <h3>操作</h3>
+    <ul class="help-list">
+      <li>タップ：空 → ×（置けない） → 行灯 → 空</li>
+      <li>なぞる：まとめて × を付けます。× のマスからなぞると × を消します。</li>
+      <li>ルール違反の行灯は赤く表示されます。</li>
+    </ul>
+    <h3>仮説（場合分け用のメモ）</h3>
+    <ul class="help-list">
+      <li>下の「仮説A（青）」「仮説B（橙）」を選ぶと、その色で印を付けられます。判定には使われません。</li>
+      <li>「ここまで戻す」：その仮説モードに入った時点の盤面に戻します。</li>
+      <li>「印をすべて消す」：その仮説の印を消します。</li>
+      <li>「確定」：その仮説の印を通常の印に変えます。</li>
+    </ul>
+    <button class="wide-btn close-btn" data-close>閉じる</button>
+  </dialog>
+
+  <!-- クリア -->
+  <dialog id="clear" class="sheet clear-sheet">
+    <div class="clear-lights" id="clear-lights"></div>
+    <h2>すべて灯りました</h2>
+    <p class="clear-time">タイム <b id="clear-time">0:00</b></p>
+    <p class="clear-best" id="clear-best"></p>
+    <button id="btn-clear-new" class="wide-btn primary">新しい盤面</button>
+    <button class="wide-btn close-btn" data-close>盤面を見る</button>
+  </dialog>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
