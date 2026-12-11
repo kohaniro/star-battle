@@ -40,11 +40,7 @@
       <path d="M22 52 Q50 46 78 52" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
       <rect x="36" y="80" width="28" height="10" rx="5" fill="currentColor"/>
     </symbol>
-    <!-- × -->
-    <symbol id="cross" viewBox="0 0 100 100">
-      <path d="M20 20 L80 80 M80 20 L20 80" stroke="currentColor" stroke-linecap="round"/>
-    </symbol>
-    <!-- 点（比較用の別スタイル） -->
+    <!-- 点（置けないマスの印） -->
     <symbol id="dot" viewBox="0 0 100 100">
       <circle cx="50" cy="50" r="13" fill="currentColor"/>
     </symbol>
@@ -123,7 +119,7 @@
       </select>
     </label>
     <p class="note">サイズの変更は次の「新しい盤面」から反映されます。</p>
-    <label class="field check"><span>自動で × を付ける<small>行灯を置くと、同じ行・列・区画と周囲8マスに × を付けます</small></span>
+    <label class="field check"><span>自動で点を付ける<small>行灯を置くと、同じ行・列・区画と周囲8マスに点を付けます</small></span>
       <input type="checkbox" id="auto-cross">
     </label>
     <button id="btn-new" class="wide-btn primary">新しい盤面</button>
@@ -144,10 +140,10 @@
     </ul>
     <h3>操作</h3>
     <ul class="help-list">
-      <li>タップ：× を付ける／消す</li>
+      <li>タップ：点（行灯を置けない印）を付ける／消す</li>
       <li>ダブルタップ：行灯を置く／外す</li>
-      <li>なぞる：まとめて × を付けます。× のマスからなぞると × を消します。</li>
-      <li>行灯を置くと、同じ行・列・区画と周囲8マスに自動で × が付きます（メニューで切り替え可）。行灯を外すと、自動で付いた × も消えます。</li>
+      <li>なぞる：まとめて点を付けます。点のあるマスからなぞると点を消します。</li>
+      <li>行灯を置くと、同じ行・列・区画と周囲8マスに自動で点が付きます（メニューで切り替え可）。行灯を外すと、自動で付いた点も消えます。</li>
       <li>ルールに反する場所に行灯を置くと赤く表示され、<b>ミス</b>として数えられます。</li>
     </ul>
     <h3>仮説（場合分け用のメモ）</h3>

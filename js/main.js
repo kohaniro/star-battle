@@ -111,7 +111,7 @@ const svgCache = {};
 function markSvg(key) {
   if (!svgCache[key]) {
     const [kind, mono] = key.split(':');
-    const id = kind === 'star' ? (mono ? 'lantern-mono' : 'lantern') : 'cross';
+    const id = kind === 'star' ? (mono ? 'lantern-mono' : 'lantern') : 'dot';
     svgCache[key] = `<svg class="mk-${kind}"><use href="#${id}"/></svg>`;
   }
   return svgCache[key];
@@ -143,7 +143,7 @@ function render() {
     el.classList.toggle('hyp-b', hyp === 'b');
     el.classList.toggle('bad-star', v.badStars.has(i));
     el.classList.toggle('bad-area', v.badCells.has(i));
-    const label = kind === 'star' ? '行灯' : kind === 'cross' ? '×' : '空';
+    const label = kind === 'star' ? '行灯' : kind === 'cross' ? '点' : '空';
     el.setAttribute('aria-label', `${(i / n | 0) + 1}行${i % n + 1}列 ${hyp ? '仮説' + hyp.toUpperCase() + ' ' : ''}${label}`);
   }
   boardEl.classList.toggle('solved', game.cleared);
@@ -257,7 +257,7 @@ function endPointer(e, cancelled) {
   afterEdit();
 }
 
-// タップ: × を付ける／消す。同じマスをすばやく2回タップすると行灯を置く／外す。
+// タップ: 点（置けない印）を付ける／消す。同じマスをすばやく2回タップすると行灯を置く／外す。
 // 1回目のタップはすぐ反映し、2回目が来たら1回目を取り消してから行灯の操作をする。
 const DOUBLE_TAP_MS = 350;
 let lastTap = null; // { i, t, pushed }

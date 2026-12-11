@@ -1,6 +1,6 @@
 // 盤面状態・Undo/Redo・仮説マーカー
 // レイヤー: 0 = 通常（判定対象）, 1 = 仮説A, 2 = 仮説B（メモ。判定には使わない）
-// マスの値: 0 = 空, 1 = ×, 2 = 駒, 3 = 自動で付いた ×（行灯を外すと消える）
+// マスの値: 0 = 空, 1 = 点（置けない印。内部名 CROSS）, 2 = 駒, 3 = 自動で付いた点（行灯を外すと消える）
 
 export const EMPTY = 0, CROSS = 1, STAR = 2, AUTO = 3;
 export const isCross = (v) => v === CROSS || v === AUTO;
@@ -58,7 +58,7 @@ export class Game {
     }
     return out;
   }
-  // タップ: × を付ける／消す（行灯なら外す）
+  // タップ: 点を付ける／消す（行灯なら外す）
   toggleCross(i) {
     const l = this.mode;
     if (!this.editable(l, i)) return;
@@ -84,14 +84,14 @@ export class Game {
     this.set(l, i, EMPTY);
     this.cleanupAuto(l);
   }
-  // どの行灯にも由来しなくなった自動の × を消す
+  // どの行灯にも由来しなくなった自動の点を消す
   cleanupAuto(l) {
     const arr = this.layers[l];
     const covered = new Uint8Array(arr.length);
     arr.forEach((v, i) => { if (v === STAR) for (const j of this.peers(i)) covered[j] = 1; });
     arr.forEach((v, i) => { if (v === AUTO && !covered[i]) this.set(l, i, EMPTY); });
   }
-  // なぞり: add=true なら空マスに×、false なら×を消す
+  // なぞり: add=true なら空マスに点、false なら点を消す
   paint(i, add) {
     const l = this.mode;
     if (!this.editable(l, i)) return;
