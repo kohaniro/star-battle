@@ -128,11 +128,19 @@ button:disabled { opacity: .35; cursor: default; }
   background: repeating-linear-gradient(135deg, var(--bad-bg) 0 4px, transparent 4px 9px);
 }
 .cell svg { position: absolute; inset: 11%; width: 78%; height: 78%; pointer-events: none; }
-/* × はマスいっぱいに大きく描き、印のないマスと見分けやすくする */
-.cell .mk-cross { color: var(--cross); inset: 4%; width: 92%; height: 92%; }
+/* × は区画の色を濃くした色で、少し太めに描く（区画になじみつつ、空きマスと見分けやすい） */
+.cell .mk-cross {
+  color: var(--cross);
+  color: color-mix(in srgb, var(--rc) 50%, #2b2118);
+  stroke-width: 11;
+  inset: 11%; width: 78%; height: 78%;
+}
+@media (prefers-color-scheme: dark) {
+  .cell .mk-cross { color: color-mix(in srgb, var(--rc) 45%, #fff); }
+}
 .cell.hyp-a svg { color: var(--hypo-a); }
 .cell.hyp-b svg { color: var(--hypo-b); }
-.cell.hyp-a .mk-cross, .cell.hyp-b .mk-cross { inset: 4%; width: 92%; height: 92%; }
+.cell.hyp-a .mk-cross, .cell.hyp-b .mk-cross { inset: 11%; width: 78%; height: 78%; }
 .cell.bad-star svg.mk-star {
   animation: shake .3s;
 }
