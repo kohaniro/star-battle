@@ -136,18 +136,8 @@ button:disabled { opacity: .35; cursor: default; }
   inset: 0; width: 100%; height: 100%;
 }
 [data-theme="dark"] .cell .mk-cross { color: color-mix(in srgb, var(--rc) 45%, #fff); }
-/* 点の表示（メニューで切り替え）: 大きさ／点のマスの色 */
+/* 点の大きさ（メニューで切り替え） */
 .board.mark-large .cell .mk-cross { transform: scale(1.45); }
-/* 明るく: 行灯に照らされたように、点のマスを暖かい光の色に寄せる */
-.board.mark-light .cell.has-cross { background: color-mix(in srgb, var(--rc) 40%, #fffbec); }
-.board.mark-light .cell.has-cross .mk-cross { color: color-mix(in srgb, var(--rc) 35%, #b88a3a); }
-[data-theme="dark"] .board.mark-light .cell.has-cross { background: color-mix(in srgb, var(--rc) 50%, #f2d48c); }
-[data-theme="dark"] .board.mark-light .cell.has-cross .mk-cross { color: color-mix(in srgb, var(--rc) 30%, #fff8e6); }
-/* 暗く: 点のマスを沈ませる */
-.board.mark-dark .cell.has-cross { background: color-mix(in srgb, var(--rc) 65%, #3a3026); }
-.board.mark-dark .cell.has-cross .mk-cross { color: color-mix(in srgb, var(--rc) 55%, #fff); }
-[data-theme="dark"] .board.mark-dark .cell.has-cross { background: color-mix(in srgb, var(--rc) 45%, #000); }
-[data-theme="dark"] .board.mark-dark .cell.has-cross .mk-cross { color: color-mix(in srgb, var(--rc) 50%, #fff); }
 
 .cell.hyp-a svg { color: var(--hypo-a); }
 .cell.hyp-b svg { color: var(--hypo-b); }

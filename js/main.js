@@ -9,7 +9,7 @@ const timerEl = $('timer');
 
 let game = null;
 let cells = [];
-let settings = { size: 8, autoCross: true, theme: 'auto', markSize: 'normal', markShade: 'none', ...load('settings', {}) };
+let settings = { size: 8, autoCross: true, theme: 'auto', markSize: 'normal', ...load('settings', {}) };
 
 // ---------- テーマ（ライト／ダーク） ----------
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
@@ -157,7 +157,6 @@ function render() {
     el.dataset.state = state;
     el.innerHTML = kind ? markSvg(`${kind}:${hyp ? 'mono' : ''}`) : '';
     el.classList.toggle('auto', auto);
-    el.classList.toggle('has-cross', kind === 'cross');
     el.classList.toggle('hyp-a', hyp === 'a');
     el.classList.toggle('hyp-b', hyp === 'b');
     el.classList.toggle('bad-star', v.badStars.has(i));
@@ -400,11 +399,9 @@ function renderBest() {
   }
 }
 
-// 点の表示（大きさ／点のマスの色）
+// 点の大きさ
 function applyMarkStyle() {
   boardEl.classList.toggle('mark-large', settings.markSize === 'large');
-  boardEl.classList.toggle('mark-light', settings.markShade === 'light');
-  boardEl.classList.toggle('mark-dark', settings.markShade === 'dark');
 }
 applyMarkStyle();
 $('mark-size').addEventListener('change', (e) => {
@@ -412,15 +409,9 @@ $('mark-size').addEventListener('change', (e) => {
   save('settings', settings);
   applyMarkStyle();
 });
-$('mark-shade').addEventListener('change', (e) => {
-  settings.markShade = e.target.value;
-  save('settings', settings);
-  applyMarkStyle();
-});
 
 $('btn-menu').addEventListener('click', () => {
   $('mark-size').value = settings.markSize;
-  $('mark-shade').value = settings.markShade;
   $('size-select').value = String(settings.size);
   $('auto-cross').checked = settings.autoCross;
   $('theme-select').value = settings.theme;
