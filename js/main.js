@@ -9,7 +9,25 @@ const timerEl = $('timer');
 
 let game = null;
 let cells = [];
-let settings = { size: 8, autoCross: true, ...load('settings', {}) };
+let settings = { size: 8, autoCross: true, theme: 'auto', ...load('settings', {}) };
+
+// ---------- テーマ（ライト／ダーク） ----------
+const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  const t = settings.theme === 'light' || settings.theme === 'dark' ? settings.theme : (darkQuery.matches ? 'dark' : 'light');
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name="theme-color"]').setAttribute('content', t === 'dark' ? '#12161f' : '#f4efe4');
+  // 押すと切り替わる先のアイコンを表示する
+  document.getElementById('theme-icon').setAttribute('href', t === 'dark' ? '#i-sun' : '#i-moon');
+  document.getElementById('btn-theme').setAttribute('aria-label', t === 'dark' ? 'ライトモードにする' : 'ダークモードにする');
+}
+function setTheme(t) {
+  settings.theme = t;
+  save('settings', settings);
+  applyTheme();
+}
+darkQuery.addEventListener('change', () => { if (settings.theme === 'auto') applyTheme(); });
+applyTheme();
 let best = load('best', {});
 
 // ---------- 生成（Web Worker） ----------
@@ -111,7 +129,7 @@ const svgCache = {};
 function markSvg(key) {
   if (!svgCache[key]) {
     const [kind, mono] = key.split(':');
-    const id = kind === 'star' ? (mono ? 'lantern-mono' : 'lantern') : 'cross';
+    const id = kind === 'star' ? (mono ? 'lantern-mono' : 'lantern') : 'dot';
     svgCache[key] = `<svg class="mk-${kind}"><use href="#${id}"/></svg>`;
   }
   return svgCache[key];
@@ -143,7 +161,7 @@ function render() {
     el.classList.toggle('hyp-b', hyp === 'b');
     el.classList.toggle('bad-star', v.badStars.has(i));
     el.classList.toggle('bad-area', v.badCells.has(i));
-    const label = kind === 'star' ? '行灯' : kind === 'cross' ? '×' : '空';
+    const label = kind === 'star' ? '行灯' : kind === 'cross' ? '点' : '空';
     el.setAttribute('aria-label', `${(i / n | 0) + 1}行${i % n + 1}列 ${hyp ? '仮説' + hyp.toUpperCase() + ' ' : ''}${label}`);
   }
   boardEl.classList.toggle('solved', game.cleared);
@@ -257,7 +275,7 @@ function endPointer(e, cancelled) {
   afterEdit();
 }
 
-// タップ: × を付ける／消す。同じマスをすばやく2回タップすると行灯を置く／外す。
+// タップ: 点（置けない印）を付ける／消す。同じマスをすばやく2回タップすると行灯を置く／外す。
 // 1回目のタップはすぐ反映し、2回目が来たら1回目を取り消してから行灯の操作をする。
 const DOUBLE_TAP_MS = 350;
 let lastTap = null; // { i, t, pushed }
@@ -384,6 +402,7 @@ function renderBest() {
 $('btn-menu').addEventListener('click', () => {
   $('size-select').value = String(settings.size);
   $('auto-cross').checked = settings.autoCross;
+  $('theme-select').value = settings.theme;
   renderBest();
   $('menu').showModal();
 });
@@ -411,6 +430,10 @@ $('btn-reset').addEventListener('click', () => {
 });
 $('btn-help').addEventListener('click', () => { $('menu').close(); $('help').showModal(); });
 $('btn-help-top').addEventListener('click', () => $('help').showModal());
+$('btn-theme').addEventListener('click', () => {
+  setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+});
+$('theme-select').addEventListener('change', (e) => setTheme(e.target.value));
 document.querySelectorAll('dialog').forEach((d) => {
   d.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => d.close()));
   // 背景タップで閉じる

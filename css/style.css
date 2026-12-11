@@ -19,26 +19,26 @@
   --toolbar-h: 124px;
   --meter-h: 30px;
   font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
-  color-scheme: light dark;
+  color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #12161f;
-    --fg: #ece5d6;
-    --muted: #9a9284;
-    --panel: #1c2230;
-    --line-thin: rgba(255, 255, 255, .14);
-    --line-thick: #05070b;
-    --cross: #d9d0c0;
-    --bad: #ff6b5e;
-    --bad-bg: rgba(255, 107, 94, .38);
-    --hypo-a: #6ea0ff;
-    --hypo-b: #ffa04d;
-    --accent: #f0c46b;
-    --accent-fg: #1a1a1a;
-    --r0: #3b4f6e; --r1: #4b5e33; --r2: #77513a; --r3: #56496f; --r4: #6a5f43;
-    --r5: #74485a; --r6: #2f615d; --r7: #74692f; --r8: #4d4d4a; --r9: #2f5f3e;
-  }
+/* ダークモード（data-theme は起動時に端末設定か保存済みの設定から決まる） */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #12161f;
+  --fg: #ece5d6;
+  --muted: #9a9284;
+  --panel: #1c2230;
+  --line-thin: rgba(255, 255, 255, .14);
+  --line-thick: #05070b;
+  --cross: #d9d0c0;
+  --bad: #ff6b5e;
+  --bad-bg: rgba(255, 107, 94, .38);
+  --hypo-a: #6ea0ff;
+  --hypo-b: #ffa04d;
+  --accent: #f0c46b;
+  --accent-fg: #1a1a1a;
+  --r0: #3b4f6e; --r1: #4b5e33; --r2: #77513a; --r3: #56496f; --r4: #6a5f43;
+  --r5: #74485a; --r6: #2f615d; --r7: #74692f; --r8: #4d4d4a; --r9: #2f5f3e;
 }
 
 * { box-sizing: border-box; }
@@ -64,9 +64,10 @@ button:disabled { opacity: .35; cursor: default; }
   height: var(--topbar-h);
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 10px;
+  gap: 4px;
+  padding: 0 6px 0 10px;
 }
+@media (max-width: 359px) { .title .title-text { display: none; } }
 .title { font-size: 1.15rem; margin: 0; display: flex; align-items: center; gap: 4px; letter-spacing: .08em; }
 .title-icon { width: 28px; height: 28px; }
 .status { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; margin-right: 2px; }
@@ -77,7 +78,7 @@ button:disabled { opacity: .35; cursor: default; }
 @keyframes bump { 30% { transform: scale(1.6); } }
 .timer { font-variant-numeric: tabular-nums; font-size: 1.2rem; font-weight: 600; }
 .icon-btn {
-  width: 42px; height: 42px; flex: none;
+  width: 38px; height: 42px; flex: none;
   border: none; background: transparent;
   border-radius: 10px;
   display: grid; place-items: center;
@@ -128,11 +129,16 @@ button:disabled { opacity: .35; cursor: default; }
   background: repeating-linear-gradient(135deg, var(--bad-bg) 0 4px, transparent 4px 9px);
 }
 .cell svg { position: absolute; inset: 11%; width: 78%; height: 78%; pointer-events: none; }
-.cell .mk-cross { color: var(--cross); inset: 20%; width: 60%; height: 60%; }
-.cell.auto .mk-cross { opacity: .6; }
+/* 置けない印は区画の色を濃くした小さな点（区画になじみつつ、空きマスと見分けやすい） */
+.cell .mk-cross {
+  color: var(--cross);
+  color: color-mix(in srgb, var(--rc) 50%, #2b2118);
+  inset: 0; width: 100%; height: 100%;
+}
+[data-theme="dark"] .cell .mk-cross { color: color-mix(in srgb, var(--rc) 45%, #fff); }
+
 .cell.hyp-a svg { color: var(--hypo-a); }
 .cell.hyp-b svg { color: var(--hypo-b); }
-.cell.hyp-a .mk-cross, .cell.hyp-b .mk-cross { inset: 22%; width: 56%; height: 56%; }
 .cell.bad-star svg.mk-star {
   animation: shake .3s;
 }
