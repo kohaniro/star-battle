@@ -1,0 +1,1 @@
+{ "name": "hitotsubi", "private": true, "type": "module", "scripts": { "test": "node tests/run.mjs" } }
