@@ -9,7 +9,7 @@ const timerEl = $('timer');
 
 let game = null;
 let cells = [];
-let settings = { size: 8, autoCross: true, theme: 'auto', ...load('settings', {}) };
+let settings = { size: 8, autoCross: true, theme: 'auto', markSize: 'normal', markShade: 'none', ...load('settings', {}) };
 
 // ---------- テーマ（ライト／ダーク） ----------
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
@@ -75,7 +75,7 @@ async function generatePuzzle(n) {
   // Worker が使えない環境ではメインスレッドで生成
   const { generate } = await import('./generator.js');
   const p = generate(n, seed);
-  return { n: p.n, seed: p.seed, regions: p.regions };
+  return { n: p.n, seed: p.seed, regions: p.regions, solution: p.solution };
 }
 
 let generating = false;
@@ -157,6 +157,7 @@ function render() {
     el.dataset.state = state;
     el.innerHTML = kind ? markSvg(`${kind}:${hyp ? 'mono' : ''}`) : '';
     el.classList.toggle('auto', auto);
+    el.classList.toggle('has-cross', kind === 'cross');
     el.classList.toggle('hyp-a', hyp === 'a');
     el.classList.toggle('hyp-b', hyp === 'b');
     el.classList.toggle('bad-star', v.badStars.has(i));
@@ -399,7 +400,27 @@ function renderBest() {
   }
 }
 
+// 点の表示（大きさ／点のマスの色）
+function applyMarkStyle() {
+  boardEl.classList.toggle('mark-large', settings.markSize === 'large');
+  boardEl.classList.toggle('mark-light', settings.markShade === 'light');
+  boardEl.classList.toggle('mark-dark', settings.markShade === 'dark');
+}
+applyMarkStyle();
+$('mark-size').addEventListener('change', (e) => {
+  settings.markSize = e.target.value;
+  save('settings', settings);
+  applyMarkStyle();
+});
+$('mark-shade').addEventListener('change', (e) => {
+  settings.markShade = e.target.value;
+  save('settings', settings);
+  applyMarkStyle();
+});
+
 $('btn-menu').addEventListener('click', () => {
+  $('mark-size').value = settings.markSize;
+  $('mark-shade').value = settings.markShade;
   $('size-select').value = String(settings.size);
   $('auto-cross').checked = settings.autoCross;
   $('theme-select').value = settings.theme;
